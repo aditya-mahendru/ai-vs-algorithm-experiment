@@ -1,4 +1,4 @@
 {
   "SUPABASE_URL": "https://YOUR-PROJECT-ID.supabase.co",
-  "SUPABASE_ANON_KEY": "paste the anon public key from Settings > API"
+  "SUPABASE_KEY": "sb_publishable_... (Settings > API Keys > Publishable key)"
 }

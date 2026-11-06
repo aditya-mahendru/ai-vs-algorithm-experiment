@@ -86,7 +86,7 @@ Text height 0.035 unless noted. "Button OFF" means the Button component's **Forc
 
 ## 4. Before the pilot
 
-1. Copy `config.example.json` to `config.json` and paste in the Supabase URL and anon key.
+1. Copy `config.example.json` to `config.json` and paste in the Supabase URL and publishable key.
 2. Run the experiment once with participant `TEST-01`, version A, station 1.
 3. Check: the status line says "Saved locally + uploaded", a row appears in Supabase, and
    `backup/station1/` has a JSON file and `all_trials.csv`.

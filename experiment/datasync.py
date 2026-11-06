@@ -81,30 +81,41 @@ class DataSync:
         return path
 
     # ---------- Supabase ----------
-    def _post(self, table, rows, conflict):
+    def _post(self, table, rows):
+        """Plain INSERT (allowed by the insert-only security policy).
+        Each request is one transaction: all rows are saved, or none are.
+        HTTP 409 = these rows are already in the database (an earlier upload
+        got through), so it counts as success: retries never duplicate."""
         url = self.cfg.get("SUPABASE_URL", "").rstrip("/")
-        key = self.cfg.get("SUPABASE_ANON_KEY", "")
+        # publishable key (sb_publishable_...) or a legacy anon key
+        key = self.cfg.get("SUPABASE_KEY") or self.cfg.get("SUPABASE_ANON_KEY", "")
         if not url or not key:
             raise RuntimeError("Supabase not configured")
         req = urllib.request.Request(
-            f"{url}/rest/v1/{table}?on_conflict={conflict}",
+            f"{url}/rest/v1/{table}",
             data=json.dumps(rows).encode(),
+            # apikey header only: publishable keys are not JWTs, so they must
+            # not be sent as "Authorization: Bearer" (works for legacy keys too)
             headers={"apikey": key,
-                     "Authorization": "Bearer " + key,
                      "Content-Type": "application/json",
-                     # re-sending the same rows is ignored, not duplicated
-                     "Prefer": "resolution=ignore-duplicates,return=minimal"},
+                     "Prefer": "return=minimal"},
             method="POST")
-        with urllib.request.urlopen(req, timeout=8) as r:
-            if r.status not in (200, 201, 204):
-                raise RuntimeError(f"HTTP {r.status}")
+        try:
+            with urllib.request.urlopen(req, timeout=8) as r:
+                if r.status not in (200, 201, 204):
+                    raise RuntimeError(f"HTTP {r.status}")
+        except urllib.error.HTTPError as e:
+            if e.code == 409:
+                return "duplicate"
+            raise
+        return "inserted"
 
     def upload(self, session, trials):
         """Session row goes last: the admin page counts a participant only once
         their session row exists, so a half-finished upload never shows."""
         if trials:
-            self._post("trials", trials, "session_uid,trial_n")
-        self._post("sessions", [session], "session_uid")
+            self._post("trials", trials)
+        self._post("sessions", [session])
 
     def save_and_upload(self, session, trials):
         """Returns a short status string to show the experimenter."""
@@ -139,8 +150,77 @@ class DataSync:
         return done, left
 
 
+def selftest():
+    """Upload one TEST participant and check the security rules. Uses a temp
+    folder, so it leaves no files in backup/. Delete the TEST rows afterwards
+    in Supabase > Table Editor."""
+    import shutil
+    import tempfile
+    cfg = load_config()
+    if not cfg.get("SUPABASE_URL"):
+        print("FAIL  config.json is missing or has no SUPABASE_URL")
+        return
+    tmp = tempfile.mkdtemp()
+    shutil.copy(os.path.join(HERE, "config.json"), tmp)
+    sync = DataSync(base=tmp, station="9")
+    uid = new_session_uid()
+    trials = []
+    for n, (label, adv) in enumerate([("AI", 186), ("algorithm", 174)], start=1):
+        raw, woa = weight_of_advice(150, adv, 170)
+        trials.append({"session_uid": uid, "participant": "TEST-selftest", "version": "A",
+                       "station": 9, "trial_n": n, "image": f"img{n}", "true_count": 172,
+                       "label": label, "advice": adv, "initial_est": 150, "final_est": 170,
+                       "woa_raw": raw, "woa": woa, "initial_rt_s": 3.0, "final_rt_s": 2.0})
+    session = {"session_uid": uid, "participant": "TEST-selftest", "version": "A", "station": 9,
+               "trust_ai": 4, "trust_alg": 5, "funnel": "self-test", "screen_w": 0, "screen_h": 0,
+               "started_at": now_iso(), "finished_at": now_iso(), "psychopy_ver": "selftest"}
+    ok = True
+    try:
+        sync.upload(session, trials)
+        print("PASS  upload: 1 TEST session + 2 trials inserted")
+    except urllib.error.HTTPError as e:
+        ok = False
+        body = e.read().decode(errors="replace")[:300]
+        print(f"FAIL  upload rejected (HTTP {e.code}): {body}")
+        if "PGRST205" in body or "does not exist" in body:
+            print("      -> the tables are missing: run supabase/schema.sql in the SQL editor")
+    except Exception as e:
+        ok = False
+        print("FAIL  upload error:", e)
+    if ok:
+        try:
+            r1 = sync._post("trials", trials)
+            r2 = sync._post("sessions", [session])
+            if r1 == r2 == "duplicate":
+                print("PASS  re-upload of the same rows rejected as duplicates (no double counting)")
+            else:
+                ok = False
+                print(f"FAIL  re-upload was inserted again ({r1}, {r2}): unique constraints missing?")
+        except Exception as e:
+            ok = False
+            print("FAIL  re-upload:", e)
+    key = cfg.get("SUPABASE_KEY") or cfg.get("SUPABASE_ANON_KEY", "")
+    url = cfg["SUPABASE_URL"].rstrip("/")
+    try:
+        req = urllib.request.Request(f"{url}/rest/v1/trials?select=id&limit=5", headers={"apikey": key})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            rows = json.loads(r.read() or b"[]")
+        if rows:
+            ok = False
+            print(f"FAIL  the public key can READ data ({len(rows)} rows): check the RLS policies")
+        else:
+            print("PASS  the public key cannot read data (insert-only, as intended)")
+    except urllib.error.HTTPError as e:
+        print(f"PASS  the public key cannot read data (HTTP {e.code})")
+    shutil.rmtree(tmp, ignore_errors=True)
+    print("\nAll good: Supabase is ready." if ok else "\nSomething needs fixing (see above).")
+    print("Delete the TEST-selftest rows in Supabase > Table Editor (trials and sessions) when done.")
+
+
 if __name__ == "__main__":
-    if "--flush" in sys.argv:
+    if "--selftest" in sys.argv:
+        selftest()
+    elif "--flush" in sys.argv:
         up, left = DataSync().flush_pending()
         print(f"Uploaded {up} queued session(s); {left} still pending.")
     else:
