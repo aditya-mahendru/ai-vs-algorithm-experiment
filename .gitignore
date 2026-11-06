@@ -1,0 +1,16 @@
+# secrets
+experiment/config.json
+
+# participant data: never commit (anonymous, but stays off GitHub)
+experiment/data/
+experiment/backup/
+analysis/results/
+*.csv.bak
+trials_*.csv
+
+# PsychoPy / Python clutter
+*.log
+*.pyc
+__pycache__/
+experiment/*_lastrun.py
+.DS_Store

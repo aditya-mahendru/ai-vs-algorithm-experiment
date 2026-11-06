@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiment Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f2ed; --surface: #fcfcfb; --surface-2: #efece5; --border: #dcd8ce;
+  --text: #1b2433; --text-2: #52514e; --text-3: #77756f;
+  --ai: #2a78d6; --alg: #eb6834; --neutral: #9a978f;
+  --good: #1d7a3e; --warn: #a8570a; --bad: #b3261e;
+  --grid: #e6e2d9;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121211; --surface: #1a1a19; --surface-2: #232321; --border: #34332f;
+    --text: #f0efec; --text-2: #c3c2b7; --text-3: #9a988e;
+    --ai: #3987e5; --alg: #d95926; --neutral: #6f6d66;
+    --good: #5cc27f; --warn: #e3a44d; --bad: #ef7a70; --grid: #2b2a27;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211; --surface: #1a1a19; --surface-2: #232321; --border: #34332f;
+  --text: #f0efec; --text-2: #c3c2b7; --text-3: #9a988e;
+  --ai: #3987e5; --alg: #d95926; --neutral: #6f6d66;
+  --good: #5cc27f; --warn: #e3a44d; --bad: #ef7a70; --grid: #2b2a27;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+.mono, .num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 5; }
+h1 { font-size: 18px; margin: 0; font-weight: 600; }
+h1 span { color: var(--text-3); font-weight: 400; }
+h2 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--text-3); font-size: 13px; margin: 0 0 14px; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; min-width: 0; }
+.row { display: grid; gap: 20px; }
+@media (min-width: 900px) { .row.two { grid-template-columns: 1fr 1fr; } .row.three { grid-template-columns: 1.2fr 1fr 1fr; } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.kpi .label { font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.kpi .value { font: 500 28px/1.2 "IBM Plex Mono", monospace; margin-top: 4px; }
+.kpi .note { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.bar-track { height: 6px; background: var(--surface-2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--text-2); border-radius: 3px; }
+button, input, select { font: inherit; color: inherit; }
+button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--text-3); }
+button.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+input[type=text], input[type=password], input[type=email] { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+label.f { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); }
+.dot.live { background: var(--good); }
+.dot.err { background: var(--bad); }
+#login { max-width: 460px; margin: 60px auto; display: grid; gap: 14px; }
+.hidden { display: none !important; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.stat-table td { padding: 6px 0; border-bottom: 1px solid var(--grid); }
+.stat-table td:last-child { text-align: right; }
+.verdict { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.data th { text-align: left; font-weight: 500; color: var(--text-3); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.data td { padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.data tr.excluded td { opacity: .45; }
+.warn-text { color: var(--warn); }
+.bad-text { color: var(--bad); }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+svg text { fill: var(--text-2); font: 12px "IBM Plex Sans", sans-serif; }
+svg .axis { stroke: var(--border); }
+svg .gridline { stroke: var(--grid); }
+#tip { position: fixed; pointer-events: none; background: var(--text); color: var(--surface); font-size: 12px; padding: 6px 8px; border-radius: 6px; z-index: 20; display: none; max-width: 260px; }
+.issues li { margin: 4px 0; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.err-box { color: var(--bad); font-size: 13px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div id="tip"></div>
+
+<section id="login" class="card">
+  <div>
+    <h2 style="font-size:20px">Experiment admin</h2>
+    <p class="sub">AI vs algorithm advice · live results from Supabase</p>
+  </div>
+  <label class="f">Supabase project URL<input id="cfg-url" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+  <label class="f">Anon (public) key<input id="cfg-key" type="password" autocomplete="off"></label>
+  <label class="f">Admin email<input id="cfg-email" type="email" autocomplete="username"></label>
+  <label class="f">Admin password<input id="cfg-pass" type="password" autocomplete="current-password"></label>
+  <div class="err-box" id="login-err"></div>
+  <div class="controls">
+    <button class="primary" id="btn-login">Sign in</button>
+    <button id="btn-demo">Preview with simulated data</button>
+  </div>
+  <p class="sub" style="margin:0">The URL and key are remembered in this browser. The password never is.</p>
+</section>
+
+<div id="app" class="hidden">
+<header>
+  <h1>AI vs algorithm advice <span>· admin</span></h1>
+  <div class="controls">
+    <span class="pill"><span class="dot" id="status-dot"></span><span id="status-text">—</span></span>
+    <label class="toggle"><input type="checkbox" id="opt-guessers"> Exclude flagged participants</label>
+    <button id="btn-refresh">Refresh</button>
+    <button id="btn-export">Export CSV</button>
+    <button id="btn-theme" title="Toggle light/dark">Theme</button>
+    <button id="btn-logout">Sign out</button>
+  </div>
+</header>
+
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="row two">
+    <section class="card">
+      <h2>Weight of Advice by source label</h2>
+      <p class="sub">Mean per-participant WoA, error bars ±1 SD</p>
+      <div class="legend"><span><i style="background:var(--ai)"></i>AI system</span><span><i style="background:var(--alg)"></i>Algorithm</span></div>
+      <svg id="chart-means" width="100%" viewBox="0 0 520 300" role="img" aria-label="Mean weight of advice by label"></svg>
+    </section>
+    <section class="card">
+      <h2>Paired test</h2>
+      <p class="sub">H₁: WoA(AI) differs from WoA(algorithm), two-tailed, α = .05</p>
+      <table class="stat-table" id="stats"></table>
+      <div class="verdict" id="verdict"></div>
+    </section>
+  </div>
+
+  <div class="row two">
+    <section class="card">
+      <h2>Each participant, AI → algorithm</h2>
+      <p class="sub">One line per person. Lines sloping up = relied more on “algorithm”.</p>
+      <svg id="chart-slope" width="100%" viewBox="0 0 520 300" role="img" aria-label="Per-participant paired weight of advice"></svg>
+    </section>
+    <section class="card">
+      <h2>Distribution of differences</h2>
+      <p class="sub">WoA(AI) − WoA(algorithm) per person; check for skew before trusting the t-test</p>
+      <svg id="chart-hist" width="100%" viewBox="0 0 520 300" role="img" aria-label="Histogram of paired differences"></svg>
+    </section>
+  </div>
+
+  <div class="row three">
+    <section class="card">
+      <h2>Trust ratings (1–7)</h2>
+      <p class="sub">Secondary DV · mean ±1 SD</p>
+      <svg id="chart-trust" width="100%" viewBox="0 0 360 230" role="img" aria-label="Mean trust ratings"></svg>
+    </section>
+    <section class="card">
+      <h2>Stations</h2>
+      <p class="sub">Completed sessions and last upload</p>
+      <div class="tablewrap"><table class="data" id="stations"></table></div>
+    </section>
+    <section class="card">
+      <h2>Data checks</h2>
+      <p class="sub">Things to look at during the session</p>
+      <ul class="issues" id="issues"></ul>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Participants</h2>
+    <p class="sub">Tick “Flag” for anyone whose funnel answer shows they guessed the manipulation. Flags are kept in this browser only.</p>
+    <div class="tablewrap"><table class="data" id="participants"></table></div>
+  </section>
+</main>
+</div>
+
+<script>
+"use strict";
+// ---------- tiny storage wrapper (storage can throw in private windows) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? "—" : Number(x).toFixed(d);
+const fmtP = p => p === null || Number.isNaN(p) ? "—" : (p < .001 ? "< .001" : p.toFixed(3).replace(/^0/, ""));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const TARGET_N = 34;
+
+// ---------- statistics ----------
+function mean(a) { return a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN; }
+function sd(a) { if (a.length < 2) return NaN; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); }
+function median(a) { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
+function skewness(a) { const n = a.length, m = mean(a), s = sd(a); if (n < 3 || !s) return NaN; return (n / ((n - 1) * (n - 2))) * a.reduce((t, x) => t + ((x - m) / s) ** 3, 0); }
+function lgamma(x) { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); }
+function betacf(a, b, x) { const MAX = 200, EPS = 3e-14, FPMIN = 1e-300; let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; let h = d; for (let m = 1; m <= MAX; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; h *= d * c; aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < EPS) break; } return h; }
+function ibeta(x, a, b) { if (x <= 0) return 0; if (x >= 1) return 1; const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
+function tTwoTailedP(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }
+function tCrit(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; (tTwoTailedP(mid, df) > 0.05) ? lo = mid : hi = mid; } return (lo + hi) / 2; }
+function normCdf(z) { const t = 1 / (1 + 0.2316419 * Math.abs(z)); const d = 0.3989422804014327 * Math.exp(-z * z / 2); const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return z > 0 ? 1 - p : p; }
+
+function pairedT(diffs) {
+  const n = diffs.length; if (n < 2) return null;
+  const m = mean(diffs), s = sd(diffs), df = n - 1;
+  if (!s) return { n, m, s, df, t: NaN, p: NaN, d: NaN, lo: m, hi: m };
+  const se = s / Math.sqrt(n), t = m / se, p = tTwoTailedP(t, df), tc = tCrit(df);
+  return { n, m, s, df, t, p, d: m / s, lo: m - tc * se, hi: m + tc * se };
+}
+function wilcoxon(diffs) {
+  const nz = diffs.filter(d => Math.abs(d) > 1e-12); const n = nz.length; if (n < 1) return null;
+  const items = nz.map(d => ({ d, a: Math.abs(d) })).sort((x, y) => x.a - y.a);
+  let i = 0, tieTerm = 0;
+  while (i < n) { let j = i; while (j + 1 < n && Math.abs(items[j + 1].a - items[i].a) < 1e-12) j++; const r = (i + j + 2) / 2, k = j - i + 1; for (let q = i; q <= j; q++) items[q].r = r; if (k > 1) tieTerm += k ** 3 - k; i = j + 1; }
+  const wPlus = items.filter(x => x.d > 0).reduce((s, x) => s + x.r, 0);
+  const wMinus = items.filter(x => x.d < 0).reduce((s, x) => s + x.r, 0);
+  const mu = n * (n + 1) / 4, varW = n * (n + 1) * (2 * n + 1) / 24 - tieTerm / 48;
+  const W = Math.min(wPlus, wMinus);
+  if (varW <= 0) return { n, wPlus, wMinus, W, z: NaN, p: NaN };
+  const z = (wPlus - mu - Math.sign(wPlus - mu) * 0.5) / Math.sqrt(varW);   // continuity-corrected
+  return { n, wPlus, wMinus, W, z, p: Math.min(1, 2 * (1 - normCdf(Math.abs(z)))) };
+}
+
+// ---------- data access (plain fetch against Supabase REST + Auth) ----------
+let cfg = store.get("admin_cfg", { url: "", key: "" });
+let auth = null;        // { access_token, refresh_token }
+let demo = false;
+let data = { sessions: [], trials: [] };
+let flags = store.get("admin_flags", {});
+let timer = null, lastOk = null;
+
+async function signIn(email, password) {
+  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || `Sign-in failed (${r.status})`);
+  auth = { access_token: j.access_token, refresh_token: j.refresh_token };
+}
+async function refreshToken() {
+  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: auth.refresh_token }) });
+  if (!r.ok) throw new Error("Session expired, please sign in again");
+  const j = await r.json(); auth = { access_token: j.access_token, refresh_token: j.refresh_token };
+}
+async function getTable(name, retry = true) {
+  const r = await fetch(`${cfg.url}/rest/v1/${name}?select=*&order=created_at.asc`, {
+    headers: { apikey: cfg.key, Authorization: `Bearer ${auth.access_token}` } });
+  if (r.status === 401 && retry) { await refreshToken(); return getTable(name, false); }
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  return r.json();
+}
+async function load() {
+  setStatus("loading", "Loading…");
+  try {
+    if (demo) data = simulate();
+    else { const [sessions, trials] = await Promise.all([getTable("sessions"), getTable("trials")]); data = { sessions, trials }; }
+    lastOk = new Date(); render();
+    setStatus("live", demo ? "Simulated data" : `Live · updated ${lastOk.toLocaleTimeString()}`);
+  } catch (e) { setStatus("err", e.message); }
+}
+function setStatus(kind, text) { $("status-dot").className = "dot" + (kind === "live" ? " live" : kind === "err" ? " err" : ""); $("status-text").textContent = text; }
+
+// ---------- simulated data for previewing ----------
+function simulate() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const norm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
+  const key = [[1,"img1",172,186],[2,"img5",189,174],[3,"img2",248,231],[4,"img6",266,290],[5,"img3",331,361],[6,"img7",352,327],[7,"img4",412,379],[8,"img8",438,473]];
+  const sessions = [], trials = [], t0 = Date.now() - 50 * 60000;
+  for (let p = 0; p < 31; p++) {
+    const uid = "demo-" + p, version = p % 2 ? "B" : "A", station = (p % 3) + 1, base = 0.25 + 0.25 * rnd();
+    for (const [tn, img, tc, adv] of key) {
+      const inBlock1 = ["img1","img2","img3","img4"].includes(img);
+      const label = (version === "A") === inBlock1 ? "AI" : "algorithm";
+      const ini = Math.round(tc * (0.7 + 0.5 * rnd()));
+      let w = base + (label === "algorithm" ? 0.07 : 0) + 0.18 * norm();
+      if (rnd() < 0.12) w = 0; else if (rnd() < 0.08) w = 1;
+      const fin = Math.round(ini + w * (adv - ini)); const raw = ini === adv ? null : (fin - ini) / (adv - ini);
+      trials.push({ session_uid: uid, participant: `S${station}-${String(p + 1).padStart(2, "0")}`, version, station, trial_n: tn, image: img, true_count: tc, label, advice: adv, initial_est: ini, final_est: fin, woa_raw: raw, woa: raw === null ? null : Math.max(0, Math.min(1, raw)) });
+    }
+    sessions.push({ session_uid: uid, participant: `S${station}-${String(p + 1).padStart(2, "0")}`, version, station,
+      trust_ai: Math.max(1, Math.min(7, Math.round(4 + 1.2 * norm()))), trust_alg: Math.max(1, Math.min(7, Math.round(4.6 + 1.1 * norm()))),
+      funnel: p === 4 ? "whether calling it AI changes how much we trust it" : ["guessing dots", "how good people are at estimating", "memory?", "estimation accuracy"][p % 4],
+      created_at: new Date(t0 + p * 95000).toISOString() });
+  }
+  return { sessions, trials };
+}
+
+// ---------- derive per-participant scores ----------
+function derive() {
+  const bySess = new Map();
+  for (const t of data.trials) { if (!bySess.has(t.session_uid)) bySess.set(t.session_uid, []); bySess.get(t.session_uid).push(t); }
+  const idCount = {};
+  for (const s of data.sessions) idCount[s.participant] = (idCount[s.participant] || 0) + 1;
+  const people = data.sessions.map(s => {
+    const tr = bySess.get(s.session_uid) || [];
+    const ai = tr.filter(t => t.label === "AI" && t.woa !== null).map(t => +t.woa);
+    const alg = tr.filter(t => t.label === "algorithm" && t.woa !== null).map(t => +t.woa);
+    return { ...s, nTrials: tr.length, nValid: ai.length + alg.length, woaAI: ai.length ? mean(ai) : null, woaAlg: alg.length ? mean(alg) : null,
+      outOfRange: tr.filter(t => t.woa_raw !== null && (t.woa_raw < 0 || t.woa_raw > 1)).length, dupId: idCount[s.participant] > 1, flagged: !!flags[s.session_uid] };
+  });
+  const excl = $("opt-guessers").checked;
+  const included = people.filter(p => p.woaAI !== null && p.woaAlg !== null && !(excl && p.flagged));
+  return { people, included };
+}
+
+// ---------- rendering ----------
+function render() {
+  const { people, included } = derive();
+  const diffs = included.map(p => p.woaAI - p.woaAlg);
+  const ai = included.map(p => p.woaAI), alg = included.map(p => p.woaAlg);
+  const tt = pairedT(diffs), wx = wilcoxon(diffs);
+  const nA = people.filter(p => p.version === "A").length, nB = people.filter(p => p.version === "B").length;
+
+  // KPIs
+  const progress = Math.min(1, included.length / TARGET_N);
+  $("kpis").innerHTML = [
+    kpi("Participants analysed", `${included.length}<span style="font-size:16px;color:var(--text-3)"> / ${TARGET_N}</span>`, `${people.length} sessions received`, progress),
+    kpi("Version split", `${nA} · ${nB}`, Math.abs(nA - nB) > 2 ? `<span class="warn-text">A and B are unbalanced</span>` : "A · B, balanced"),
+    kpi("Mean WoA, AI", fmt(mean(ai)), `SD ${fmt(sd(ai))}`, null, "var(--ai)"),
+    kpi("Mean WoA, algorithm", fmt(mean(alg)), `SD ${fmt(sd(alg))}`, null, "var(--alg)"),
+    kpi("Difference (AI − alg)", tt ? (tt.m >= 0 ? "+" : "") + fmt(tt.m) : "—", tt ? `95% CI ${fmt(tt.lo)} to ${fmt(tt.hi)}` : "need ≥ 2 people"),
+    kpi("Paired t-test p", tt ? fmtP(tt.p) : "—", tt ? (tt.p < .05 ? "significant at .05" : "not significant") : ""),
+  ].join("");
+
+  // stats table
+  const sk = skewness(diffs);
+  $("stats").innerHTML = tt ? `
+    <tr><td>n (pairs)</td><td class="num">${tt.n}</td></tr>
+    <tr><td>Mean difference</td><td class="num">${fmt(tt.m, 3)}</td></tr>
+    <tr><td>SD of differences</td><td class="num">${fmt(tt.s, 3)}</td></tr>
+    <tr><td>t(${tt.df})</td><td class="num">${fmt(tt.t, 2)}</td></tr>
+    <tr><td>p (two-tailed)</td><td class="num">${fmtP(tt.p)}</td></tr>
+    <tr><td>Cohen’s d<sub>z</sub></td><td class="num">${fmt(tt.d, 2)}</td></tr>
+    <tr><td>Wilcoxon W (n non-zero = ${wx ? wx.n : 0})</td><td class="num">${wx ? fmt(wx.W, 1) : "—"}</td></tr>
+    <tr><td>Wilcoxon z, p</td><td class="num">${wx ? fmt(wx.z, 2) + ", " + fmtP(wx.p) : "—"}</td></tr>
+    <tr><td>Medians AI · algorithm</td><td class="num">${fmt(median(ai))} · ${fmt(median(alg))}</td></tr>
+    <tr><td>Skew of differences</td><td class="num">${fmt(sk, 2)}</td></tr>` : `<tr><td>Waiting for at least two complete participants.</td><td></td></tr>`;
+  let v = "";
+  if (tt && tt.n >= 2) {
+    const which = Math.abs(sk) > 1 ? "Differences look skewed, so report the Wilcoxon test." : "Differences look roughly symmetric; the t-test is fine (confirm with Shapiro–Wilk in analysis.py).";
+    const dir = tt.m < 0 ? "Participants relied less on “AI” advice than on “algorithm” advice" : "Participants relied more on “AI” advice than on “algorithm” advice";
+    v = `${tt.p < .05 ? "<b>Significant:</b> " + dir + "." : "<b>Not significant yet</b> (p = " + fmtP(tt.p) + ")."} ${which}` +
+        (tt.n < TARGET_N ? ` <span class="warn-text">n = ${tt.n} is below the ${TARGET_N} planned for 80% power.</span>` : "");
+  }
+  $("verdict").innerHTML = v || "—";
+
+  drawMeans(ai, alg); drawSlope(included); drawHist(diffs); drawTrust(included);
+  renderStations(people); renderIssues(people); renderTable(people);
+}
+function kpi(label, value, note, progress, color) {
+  return `<div class="kpi"><div class="label">${label}</div><div class="value"${color ? ` style="border-left:3px solid ${color};padding-left:8px"` : ""}>${value}</div><div class="note">${note}</div>${progress !== null && progress !== undefined ? `<div class="bar-track"><div class="bar-fill" style="width:${Math.round(progress * 100)}%"></div></div>` : ""}</div>`;
+}
+
+// SVG helpers
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+function tipOn(node, html) {
+  node.style.cursor = "default";
+  node.addEventListener("mousemove", e => { const t = $("tip"); t.innerHTML = html; t.style.display = "block"; t.style.left = Math.min(e.clientX + 12, innerWidth - 270) + "px"; t.style.top = (e.clientY + 12) + "px"; });
+  node.addEventListener("mouseleave", () => $("tip").style.display = "none");
+}
+function yAxis(svg, x0, x1, y, ticks, fmtT) {
+  for (const v of ticks) { const yy = y(v); el("line", { x1: x0, x2: x1, y1: yy, y2: yy, class: "gridline" }, svg); el("text", { x: x0 - 8, y: yy + 4, "text-anchor": "end" }, svg, fmtT(v)); }
+}
+
+function drawMeans(ai, alg) {
+  const svg = $("chart-means"); svg.innerHTML = "";
+  const W = 520, H = 300, L = 48, R = 20, T = 16, B = 40, y = v => T + (1 - v) * (H - T - B);
+  yAxis(svg, L, W - R, y, [0, .25, .5, .75, 1], v => v.toFixed(2));
+  const groups = [["AI system", ai, "var(--ai)"], ["Algorithm", alg, "var(--alg)"]];
+  const bw = 110, gap = 90, startX = L + ((W - L - R) - (2 * bw + gap)) / 2;
+  groups.forEach(([name, arr, col], i) => {
+    const m = mean(arr), s = sd(arr), x = startX + i * (bw + gap);
+    if (!Number.isNaN(m)) {
+      const top = y(m), h = Math.max(0, y(0) - top);
+      el("path", { d: `M${x},${y(0)} V${top + 4} Q${x},${top} ${x + 4},${top} H${x + bw - 4} Q${x + bw},${top} ${x + bw},${top + 4} V${y(0)} Z`, fill: col }, svg);
+      if (!Number.isNaN(s)) {
+        const cx = x + bw / 2, a = y(Math.min(1.05, m + s)), b = y(Math.max(-0.05, m - s));
+        el("line", { x1: cx, x2: cx, y1: a, y2: b, stroke: "var(--text)", "stroke-width": 1.5 }, svg);
+        el("line", { x1: cx - 10, x2: cx + 10, y1: a, y2: a, stroke: "var(--text)", "stroke-width": 1.5 }, svg);
+        el("line", { x1: cx - 10, x2: cx + 10, y1: b, y2: b, stroke: "var(--text)", "stroke-width": 1.5 }, svg);
+      }
+      el("text", { x: x + bw / 2, y: Math.max(T + 12, y(Math.min(1.05, m + (s || 0))) - 8), "text-anchor": "middle", style: "font-weight:600;fill:var(--text)" }, svg, m.toFixed(2));
+      const hit = el("rect", { x, y: T, width: bw, height: H - T - B, fill: "transparent" }, svg);
+      tipOn(hit, `<b>${name}</b><br>Mean ${m.toFixed(3)} · SD ${fmt(s, 3)}<br>n = ${arr.length}`);
+    }
+    el("text", { x: x + bw / 2, y: H - B + 22, "text-anchor": "middle", style: "fill:var(--text)" }, svg, name);
+  });
+  el("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), class: "axis" }, svg);
+}
+
+function drawSlope(people) {
+  const svg = $("chart-slope"); svg.innerHTML = "";
+  const W = 520, H = 300, L = 48, R = 20, T = 16, B = 40, y = v => T + (1 - v) * (H - T - B);
+  const xa = L + 110, xb = W - R - 110;
+  yAxis(svg, L, W - R, y, [0, .25, .5, .75, 1], v => v.toFixed(2));
+  for (const p of people) {
+    const up = p.woaAlg > p.woaAI;
+    const g = el("g", {}, svg);
+    el("line", { x1: xa, x2: xb, y1: y(p.woaAI), y2: y(p.woaAlg), stroke: up ? "var(--alg)" : "var(--ai)", "stroke-width": 1.5, opacity: .55 }, g);
+    el("circle", { cx: xa, cy: y(p.woaAI), r: 4, fill: "var(--ai)", stroke: "var(--surface)", "stroke-width": 2 }, g);
+    el("circle", { cx: xb, cy: y(p.woaAlg), r: 4, fill: "var(--alg)", stroke: "var(--surface)", "stroke-width": 2 }, g);
+    const hit = el("line", { x1: xa, x2: xb, y1: y(p.woaAI), y2: y(p.woaAlg), stroke: "transparent", "stroke-width": 10 }, g);
+    tipOn(hit, `<b>${esc(p.participant)}</b> (version ${p.version})<br>AI ${p.woaAI.toFixed(2)} → algorithm ${p.woaAlg.toFixed(2)}`);
+  }
+  el("text", { x: xa, y: H - B + 22, "text-anchor": "middle", style: "fill:var(--text)" }, svg, "AI system");
+  el("text", { x: xb, y: H - B + 22, "text-anchor": "middle", style: "fill:var(--text)" }, svg, "Algorithm");
+  if (!people.length) el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, svg, "No complete participants yet");
+}
+
+function drawHist(diffs) {
+  const svg = $("chart-hist"); svg.innerHTML = "";
+  const W = 520, H = 300, L = 40, R = 20, T = 16, B = 40;
+  const lo = -1, hi = 1, nb = 16, w = (hi - lo) / nb, counts = Array(nb).fill(0);
+  for (const d of diffs) counts[Math.min(nb - 1, Math.max(0, Math.floor((d - lo) / w)))]++;
+  const rawMax = Math.max(4, ...counts), stepC = rawMax > 10 ? Math.ceil(rawMax / 5) : 1, maxC = Math.ceil(rawMax / stepC) * stepC, x = v => L + (v - lo) / (hi - lo) * (W - L - R), y = c => T + (1 - c / maxC) * (H - T - B);
+  const ticks = []; for (let c = 0; c <= maxC; c += stepC) ticks.push(c);
+  yAxis(svg, L, W - R, y, ticks, v => String(v));
+  counts.forEach((c, i) => {
+    const x0 = x(lo + i * w) + 1, x1 = x(lo + (i + 1) * w) - 1;
+    if (c) el("path", { d: `M${x0},${y(0)} V${y(c) + 3} Q${x0},${y(c)} ${x0 + 3},${y(c)} H${x1 - 3} Q${x1},${y(c)} ${x1},${y(c) + 3} V${y(0)} Z`, fill: "var(--text-2)" }, svg);
+    const hit = el("rect", { x: x0, y: T, width: Math.max(1, x1 - x0), height: H - T - B, fill: "transparent" }, svg);
+    tipOn(hit, `${(lo + i * w).toFixed(2)} to ${(lo + (i + 1) * w).toFixed(2)}<br>${c} participant${c === 1 ? "" : "s"}`);
+  });
+  el("line", { x1: x(0), x2: x(0), y1: T, y2: y(0), stroke: "var(--text)", "stroke-dasharray": "4 4" }, svg);
+  for (const v of [-1, -.5, 0, .5, 1]) el("text", { x: x(v), y: H - B + 18, "text-anchor": "middle" }, svg, v.toFixed(1));
+  el("text", { x: x(-.5), y: H - 6, "text-anchor": "middle" }, svg, "← relied more on algorithm");
+  el("text", { x: x(.5), y: H - 6, "text-anchor": "middle" }, svg, "relied more on AI →");
+  el("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), class: "axis" }, svg);
+}
+
+function drawTrust(people) {
+  const svg = $("chart-trust"); svg.innerHTML = "";
+  const W = 360, H = 230, L = 84, R = 36, T = 16, B = 34, x = v => L + (v - 1) / 6 * (W - L - R);
+  for (let v = 1; v <= 7; v++) { el("line", { x1: x(v), x2: x(v), y1: T, y2: H - B, class: "gridline" }, svg); el("text", { x: x(v), y: H - B + 18, "text-anchor": "middle" }, svg, String(v)); }
+  const rows = [["AI system", people.map(p => p.trust_ai).filter(v => v != null), "var(--ai)"], ["Algorithm", people.map(p => p.trust_alg).filter(v => v != null), "var(--alg)"]];
+  rows.forEach(([name, arr, col], i) => {
+    const cy = T + 40 + i * 80, m = mean(arr), s = sd(arr);
+    el("text", { x: L - 12, y: cy + 4, "text-anchor": "end", style: "fill:var(--text)" }, svg, name);
+    if (Number.isNaN(m)) return;
+    el("path", { d: `M${x(1)},${cy - 16} H${x(m) - 4} Q${x(m)},${cy - 16} ${x(m)},${cy - 12} V${cy + 12} Q${x(m)},${cy + 16} ${x(m) - 4},${cy + 16} H${x(1)} Z`, fill: col }, svg);
+    if (!Number.isNaN(s)) { const a = x(Math.max(1, m - s)), b = x(Math.min(7, m + s)); el("line", { x1: a, x2: b, y1: cy, y2: cy, stroke: "var(--text)", "stroke-width": 1.5 }, svg); el("line", { x1: a, x2: a, y1: cy - 8, y2: cy + 8, stroke: "var(--text)", "stroke-width": 1.5 }, svg); el("line", { x1: b, x2: b, y1: cy - 8, y2: cy + 8, stroke: "var(--text)", "stroke-width": 1.5 }, svg); }
+    el("text", { x: Math.min(W - 6, x(Math.min(7, m + (s || 0))) + 8), y: cy + 4, style: "font-weight:600;fill:var(--text)" }, svg, m.toFixed(2));
+    const hit = el("rect", { x: L, y: cy - 20, width: W - L - R, height: 40, fill: "transparent" }, svg);
+    tipOn(hit, `<b>Trust in ${name}</b><br>Mean ${m.toFixed(2)} · SD ${fmt(s)}<br>n = ${arr.length}`);
+  });
+}
+
+function renderStations(people) {
+  const st = {};
+  for (const p of people) { const k = p.station ?? "?"; st[k] = st[k] || { n: 0, last: null }; st[k].n++; const t = new Date(p.created_at); if (!st[k].last || t > st[k].last) st[k].last = t; }
+  const keys = Object.keys(st).sort();
+  $("stations").innerHTML = `<tr><th>Station</th><th>Sessions</th><th>Last upload</th></tr>` + (keys.length ? keys.map(k => {
+    const mins = st[k].last ? Math.round((Date.now() - st[k].last) / 60000) : null;
+    return `<tr><td>${esc(k)}</td><td class="num">${st[k].n}</td><td class="num">${st[k].last ? st[k].last.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}${mins !== null && mins > 15 && !demo ? ` <span class="warn-text">(${mins} min ago)</span>` : ""}</td></tr>`;
+  }).join("") : `<tr><td colspan="3">No uploads yet</td></tr>`);
+}
+
+function renderIssues(people) {
+  const out = [];
+  const dups = [...new Set(people.filter(p => p.dupId).map(p => p.participant))];
+  if (dups.length) out.push(`<span class="bad-text">Duplicate participant IDs:</span> ${dups.map(esc).join(", ")}`);
+  const short = people.filter(p => p.nTrials < 8);
+  if (short.length) out.push(`<span class="warn-text">${short.length} session(s) with fewer than 8 trials</span>`);
+  const noPair = people.filter(p => p.woaAI === null || p.woaAlg === null);
+  if (noPair.length) out.push(`${noPair.length} session(s) missing a valid AI or algorithm score (excluded)`);
+  const nullTrials = data.trials.filter(t => t.woa === null).length;
+  if (nullTrials) out.push(`${nullTrials} trial(s) dropped because the initial estimate equalled the advice`);
+  const oor = people.reduce((s, p) => s + p.outOfRange, 0);
+  if (oor) out.push(`${oor} trial(s) had raw WoA outside 0–1 and were capped`);
+  const flagged = people.filter(p => p.flagged).length;
+  if (flagged) out.push(`${flagged} participant(s) flagged as guessing the manipulation`);
+  $("issues").innerHTML = out.length ? out.map(x => `<li>${x}</li>`).join("") : `<li style="color:var(--good)">No problems found</li>`;
+}
+
+function renderTable(people) {
+  const rows = [...people].reverse();
+  $("participants").innerHTML = `<tr><th>Flag</th><th>Participant</th><th>Ver.</th><th>Stn</th><th>Time</th><th>Valid trials</th><th>WoA AI</th><th>WoA alg</th><th>Diff</th><th>Trust AI</th><th>Trust alg</th><th>Funnel answer</th></tr>` +
+    (rows.length ? rows.map(p => `<tr class="${p.flagged && $("opt-guessers").checked ? "excluded" : ""}">
+      <td><input type="checkbox" data-uid="${esc(p.session_uid)}" ${p.flagged ? "checked" : ""} aria-label="Flag ${esc(p.participant)}"></td>
+      <td class="mono ${p.dupId ? "bad-text" : ""}">${esc(p.participant)}</td><td>${esc(p.version)}</td><td>${esc(p.station)}</td>
+      <td class="num">${p.created_at ? new Date(p.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+      <td class="num ${p.nValid < 8 ? "warn-text" : ""}">${p.nValid}/8</td>
+      <td class="num">${fmt(p.woaAI)}</td><td class="num">${fmt(p.woaAlg)}</td>
+      <td class="num">${p.woaAI !== null && p.woaAlg !== null ? fmt(p.woaAI - p.woaAlg) : "—"}</td>
+      <td class="num">${p.trust_ai ?? "—"}</td><td class="num">${p.trust_alg ?? "—"}</td>
+      <td>${esc(p.funnel)}</td></tr>`).join("") : `<tr><td colspan="12">No sessions yet</td></tr>`);
+  $("participants").querySelectorAll("input[type=checkbox]").forEach(cb => cb.addEventListener("change", () => {
+    if (cb.checked) flags[cb.dataset.uid] = true; else delete flags[cb.dataset.uid];
+    store.set("admin_flags", flags); render();
+  }));
+}
+
+// ---------- CSV export ----------
+function exportCSV() {
+  const { people } = derive();
+  const sMap = Object.fromEntries(people.map(p => [p.session_uid, p]));
+  const cols = ["participant","version","station","trial_n","image","true_count","label","advice","initial_est","final_est","woa_raw","woa","trust_ai","trust_alg","flagged","session_uid"];
+  const lines = [cols.join(",")];
+  for (const t of data.trials) { const s = sMap[t.session_uid] || {}; const r = { ...t, trust_ai: s.trust_ai, trust_alg: s.trust_alg, flagged: s.flagged ? 1 : 0 };
+    lines.push(cols.map(c => { const v = r[c] ?? ""; return /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v; }).join(",")); }
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `trials_${new Date().toISOString().slice(0, 16).replace(/:/g, "")}.csv`; a.click();
+}
+
+// ---------- wiring ----------
+function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); load(); clearInterval(timer); if (!demo) timer = setInterval(load, 15000); }
+$("cfg-url").value = cfg.url; $("cfg-key").value = cfg.key;
+$("btn-login").addEventListener("click", async () => {
+  $("login-err").textContent = "";
+  cfg = { url: $("cfg-url").value.trim().replace(/\/+$/, ""), key: $("cfg-key").value.trim() };
+  if (!cfg.url || !cfg.key) { $("login-err").textContent = "Enter the project URL and anon key."; return; }
+  store.set("admin_cfg", cfg);
+  try { await signIn($("cfg-email").value.trim(), $("cfg-pass").value); demo = false; $("cfg-pass").value = ""; showApp(); }
+  catch (e) { $("login-err").textContent = e.message; }
+});
+$("cfg-pass").addEventListener("keydown", e => { if (e.key === "Enter") $("btn-login").click(); });
+$("btn-demo").addEventListener("click", () => { demo = true; showApp(); });
+$("btn-refresh").addEventListener("click", load);
+$("btn-export").addEventListener("click", exportCSV);
+$("opt-guessers").addEventListener("change", render);
+$("btn-logout").addEventListener("click", () => { auth = null; demo = false; clearInterval(timer); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); });
+$("btn-theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark"; store.set("admin_theme", document.documentElement.dataset.theme);
+});
+(() => { const t = store.get("admin_theme", null); if (t) document.documentElement.dataset.theme = t; })();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+trial_n,image_file,image_id,true_count,advice,label,advice_text
+1,stimuli/img1.png,img1,172,186,algorithm,An algorithm estimated this image contains 186 dots.
+2,stimuli/img5.png,img5,189,174,AI,An AI system estimated this image contains 174 dots.
+3,stimuli/img2.png,img2,248,231,algorithm,An algorithm estimated this image contains 231 dots.
+4,stimuli/img6.png,img6,266,290,AI,An AI system estimated this image contains 290 dots.
+5,stimuli/img3.png,img3,331,361,algorithm,An algorithm estimated this image contains 361 dots.
+6,stimuli/img7.png,img7,352,327,AI,An AI system estimated this image contains 327 dots.
+7,stimuli/img4.png,img4,412,379,algorithm,An algorithm estimated this image contains 379 dots.
+8,stimuli/img8.png,img8,438,473,AI,An AI system estimated this image contains 473 dots.
