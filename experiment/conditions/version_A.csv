@@ -1,9 +1,9 @@
-trial_n,image_file,image_id,true_count,advice,label,advice_text
-1,stimuli/img1.png,img1,172,186,AI,An AI system estimated this image contains 186 dots.
-2,stimuli/img5.png,img5,189,174,algorithm,An algorithm estimated this image contains 174 dots.
-3,stimuli/img2.png,img2,248,231,AI,An AI system estimated this image contains 231 dots.
-4,stimuli/img6.png,img6,266,290,algorithm,An algorithm estimated this image contains 290 dots.
-5,stimuli/img3.png,img3,331,361,AI,An AI system estimated this image contains 361 dots.
-6,stimuli/img7.png,img7,352,327,algorithm,An algorithm estimated this image contains 327 dots.
-7,stimuli/img4.png,img4,412,379,AI,An AI system estimated this image contains 379 dots.
-8,stimuli/img8.png,img8,438,473,algorithm,An algorithm estimated this image contains 473 dots.
+trial_n,image_file,image_id,true_count,advice,label,source,source_title,advice_text
+1,stimuli/img1.png,img1,172,186,AI,an AI system,An AI system,An AI system estimated this image contains 186 dots.
+2,stimuli/img5.png,img5,189,174,algorithm,an algorithm,An algorithm,An algorithm estimated this image contains 174 dots.
+3,stimuli/img2.png,img2,248,231,AI,an AI system,An AI system,An AI system estimated this image contains 231 dots.
+4,stimuli/img6.png,img6,266,290,algorithm,an algorithm,An algorithm,An algorithm estimated this image contains 290 dots.
+5,stimuli/img3.png,img3,331,361,AI,an AI system,An AI system,An AI system estimated this image contains 361 dots.
+6,stimuli/img7.png,img7,352,327,algorithm,an algorithm,An algorithm,An algorithm estimated this image contains 327 dots.
+7,stimuli/img4.png,img4,412,379,AI,an AI system,An AI system,An AI system estimated this image contains 379 dots.
+8,stimuli/img8.png,img8,438,473,algorithm,an algorithm,An algorithm,An algorithm estimated this image contains 473 dots.

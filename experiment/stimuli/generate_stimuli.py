@@ -93,7 +93,7 @@ def main():
         w.writerows(key_rows)
 
     fields = ["trial_n", "image_file", "image_id", "true_count", "advice",
-              "label", "advice_text"]
+              "label", "source", "source_title", "advice_text"]
 
     # Practice: no advice is shown, but the row keeps the same columns.
     with open(os.path.join(COND, "practice.csv"), "w", newline="") as f:
@@ -101,7 +101,7 @@ def main():
         w.writeheader()
         w.writerow({"trial_n": 0, "image_file": "stimuli/practice.png",
                     "image_id": "practice", "true_count": pn, "advice": "",
-                    "label": "", "advice_text": ""})
+                    "label": "", "source": "", "source_title": "", "advice_text": ""})
 
     for version in ("A", "B"):
         rows = []
@@ -119,6 +119,8 @@ def main():
                 "true_count": STIMULI[name][0],
                 "advice": adv,
                 "label": label,
+                "source": SOURCES[label].replace("An ", "an ", 1),   # "an AI system"
+                "source_title": SOURCES[label],                     # "An AI system"
                 # Identical sentence in every condition except the source noun.
                 "advice_text": f"{SOURCES[label]} estimated this image contains {adv} dots.",
             })

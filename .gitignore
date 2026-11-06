@@ -14,3 +14,6 @@ trials_*.csv
 __pycache__/
 experiment/*_lastrun.py
 .DS_Store
+
+# virtual environment
+.venv/

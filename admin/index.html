@@ -94,7 +94,7 @@ svg .gridline { stroke: var(--grid); }
     <p class="sub">AI vs algorithm advice · live results from Supabase</p>
   </div>
   <label class="f">Supabase project URL<input id="cfg-url" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
-  <label class="f">Anon (public) key<input id="cfg-key" type="password" autocomplete="off"></label>
+  <label class="f">Publishable key (sb_publishable_…)<input id="cfg-key" type="password" autocomplete="off"></label>
   <label class="f">Admin email<input id="cfg-email" type="email" autocomplete="username"></label>
   <label class="f">Admin password<input id="cfg-pass" type="password" autocomplete="current-password"></label>
   <div class="err-box" id="login-err"></div>
@@ -316,7 +316,7 @@ function render() {
   // KPIs
   const progress = Math.min(1, included.length / TARGET_N);
   $("kpis").innerHTML = [
-    kpi("Participants analysed", `${included.length}<span style="font-size:16px;color:var(--text-3)"> / ${TARGET_N}</span>`, `${people.length} sessions received`, progress),
+    kpi("Participants analysed", `${included.length}<span style="font-size:16px;color:var(--text-3)"> / ${TARGET_N}</span>`, `${people.length} session${people.length === 1 ? "" : "s"} received`, progress),
     kpi("Version split", `${nA} · ${nB}`, Math.abs(nA - nB) > 2 ? `<span class="warn-text">A and B are unbalanced</span>` : "A · B, balanced"),
     kpi("Mean WoA, AI", fmt(mean(ai)), `SD ${fmt(sd(ai))}`, null, "var(--ai)"),
     kpi("Mean WoA, algorithm", fmt(mean(alg)), `SD ${fmt(sd(alg))}`, null, "var(--alg)"),

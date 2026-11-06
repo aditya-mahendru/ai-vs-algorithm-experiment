@@ -32,7 +32,7 @@ duplicates are ignored.
 | 2 | Create a free Supabase project, **EU region** | one person |
 | 3 | Run `supabase/schema.sql` in the SQL editor | same person |
 | 4 | Authentication → Users → Add user (admin email + password, auto-confirm) | same person |
-| 5 | Copy `experiment/config.example.json` → `config.json`, fill in URL + anon key (Settings → API) | each laptop |
+| 5 | Copy `experiment/config.example.json` → `config.json`, fill in the Project URL + publishable key (Settings → API Keys) | each laptop |
 | 6 | Build the `.psyexp` following `experiment/BUILDER_GUIDE.md` | 1–2 people |
 | 7 | Pilot on someone outside the group (required by the brief) | everyone |
 | 8 | Open `admin/index.html`, sign in, check the TEST rows arrive, then delete them | data lead |
@@ -62,9 +62,14 @@ interleave the blocks (1, 5, 2, 6, 3, 7, 4, 8), so the label alternates on every
 ## Analysis
 
 ```bash
-pip install pandas scipy matplotlib
+python3 -m venv .venv            # once
+source .venv/bin/activate        # each new Terminal
+pip install -r requirements.txt  # once
 python analysis/analysis.py trials_export.csv --exclude-flagged
 ```
+
+The experiment itself does not use this venv: it runs inside PsychoPy standalone, and
+`experiment/datasync.py` needs only the Python standard library.
 
 This writes `analysis/results/`: summary statistics (Shapiro–Wilk, paired t-test with Cohen's d,
 Wilcoxon), a per-participant table, and figures with SD error bars for the report.

@@ -141,6 +141,31 @@ code(welcome, "setup_code", Before_Experiment="""
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # find datasync.py
 from datasync import DataSync, new_session_uid, weight_of_advice, now_iso
 import psychopy
+
+# Fix for PsychoPy 2026.2.x 'event' keyboard backend: it passes [name, time]
+# pairs where a key name is expected, so no key ever matches (Escape, space...).
+# Unwrap them, and process every queued key rather than only the first.
+from psychopy import event as _event
+from psychopy.hardware import keyboard as _kb
+_kb_orig_dispatch = _kb.KeyboardDevice.dispatchMessages
+def _kb_dispatch(self):
+    if _kb.KeyboardDevice._backend != 'event':
+        return _kb_orig_dispatch(self)
+    for _k in _event.getKeys(modifiers=False, timeStamped=True):
+        _name = _k[0] if isinstance(_k, (list, tuple)) else _k
+        _resp = self.parseMessage(_name)
+        if _resp is not None:
+            self.receiveMessage(_resp)
+_kb.KeyboardDevice.dispatchMessages = _kb_dispatch
+# The event backend never reports key releases, so getKeys(waitRelease=True)
+# (PsychoPy's default, used by the Escape check) would filter every key out.
+_kb_orig_getkeys = _kb.KeyboardDevice.getKeys
+def _kb_getkeys(self, keyList=None, ignoreKeys=None, waitRelease=True, clear=True):
+    if _kb.KeyboardDevice._backend == 'event':
+        waitRelease = False
+    return _kb_orig_getkeys(self, keyList=keyList, ignoreKeys=ignoreKeys,
+                            waitRelease=waitRelease, clear=clear)
+_kb.KeyboardDevice.getKeys = _kb_getkeys
 """, Begin_Experiment="""
 sync = DataSync(base=_thisDir, station=expInfo['station'])
 uploaded, still_pending = sync.flush_pending()   # retry anything left from earlier
@@ -189,13 +214,27 @@ button(initial_est, "initial_btn", "Continue", (0, -0.2), False)
 b, f = estimate_code("initial_box", "initial_btn", "initial_hint", "initial_val", "initial_rt")
 code(initial_est, "initial_code", Begin_Routine=b, Each_Frame=f)
 
+# Fake "thinking" screen: identical in both conditions except the source name.
+ASKING_S = 2.0
+asking = routine("asking")
+text(asking, "asking_text", "", pos=(0, 0.0), h=0.045, stop=ASKING_S)
+code(asking, "asking_code", Each_Frame="""
+asking_text.text = f"Asking {source}" + "." * (1 + int(t * 3) % 3)   # animated dots
+""")
+
 advice_final = routine("advice_final")
-comp("TextComponent", advice_final, "advice_msg", text=("$advice_text", "set every repeat"),
-     pos="(0, 0.22)", letterHeight=0.045, color=DARK, colorSpace="rgb1", wrapWidth=1.3)
-text(advice_final, "final_q", "What is your final estimate?", pos=(0, 0.1))
-textbox(advice_final, "final_box", (0, -0.02))
-text(advice_final, "final_hint", "", pos=(0, -0.11), h=0.028, color=HINT)
-button(advice_final, "final_btn", "Continue", (0, -0.22), False)
+# The source as a badge: same size, colour and position for both labels.
+comp("TextboxComponent", advice_final, "source_badge", text=("$source_title", "set every repeat"),
+     editable=False, bold=True, pos="(0, 0.31)", size="(0.46, 0.085)", letterHeight=0.045,
+     color="[0.98, 0.98, 0.97]", fillColor=DARK, borderColor=DARK, colorSpace="rgb1",
+     alignment="center", anchor="center")
+text(advice_final, "advice_line", "estimated this image contains", pos=(0, 0.215), h=0.035)
+comp("TextComponent", advice_final, "advice_num", text=("$str(advice) + ' dots'", "set every repeat"),
+     pos="(0, 0.145)", letterHeight=0.06, color=DARK, colorSpace="rgb1", wrapWidth=1.0)
+text(advice_final, "final_q", "What is your final estimate?", pos=(0, 0.04))
+textbox(advice_final, "final_box", (0, -0.06))
+text(advice_final, "final_hint", "", pos=(0, -0.15), h=0.028, color=HINT)
+button(advice_final, "final_btn", "Continue", (0, -0.26), False)
 b, f = estimate_code("final_box", "final_btn", "final_hint", "final_val", "final_rt", min_t=1.0)
 code(advice_final, "final_code", Begin_Routine=b, Each_Frame=f, End_Routine="""
 _woa_raw, _woa = weight_of_advice(initial_val, int(advice), final_val)
@@ -252,7 +291,9 @@ trust_alg = trust_screen("trust_alg", "How much do you trust estimates made by a
 funnel = routine("funnel")
 text(funnel, "funnel_q", "In a few words, what do you think this study was testing?", pos=(0, 0.22))
 textbox(funnel, "funnel_box", (0, 0.02), size=(0.9, 0.22), h=0.035)
-text(funnel, "funnel_hint", "", pos=(0, -0.14), h=0.028, color=HINT)
+text(funnel, "funnel_help", "Type a few words, then press Enter or Continue", pos=(0, -0.12),
+     h=0.026, color=GREY)
+text(funnel, "funnel_hint", "", pos=(0, -0.17), h=0.028, color=HINT)
 button(funnel, "funnel_btn", "Continue", (0, -0.25), False)
 code(funnel, "funnel_code", Begin_Routine="""
 funnel_box.text = ''
@@ -266,7 +307,7 @@ if _enter:
     funnel_box.text = _clean
 _ok = len(_clean) >= 3
 if (_enter or funnel_btn.isClicked) and not _ok:
-    funnel_hint.text = 'Please type a short answer (a few words)'
+    funnel_hint.text = 'Please type at least a few words'
 elif _ok:
     funnel_hint.text = ''
 if _ok and (_enter or funnel_btn.isClicked):
@@ -304,12 +345,13 @@ debrief = routine("debrief")
 text(debrief, "debrief_text", DEBRIEF, pos=(0, 0.05), h=0.03, wrap=1.1)
 comp("TextComponent", debrief, "status_text", text=("$upload_status", "set every repeat"),
      pos="(0.55, -0.45)", letterHeight=0.018, color=GREY, colorSpace="rgb1", wrapWidth=0.6)
+button(debrief, "debrief_btn", "Finish", (0, -0.33), True)   # experimenter clicks to close
 comp("KeyboardComponent", debrief, "debrief_key", allowedKeys="'space'", forceEndRoutine=True,
-     store="nothing")
+     store="nothing")                                          # space as a backup
 
 # ---------------------------------------------------------------- flow
 order = [welcome, practice_image, practice_est, ready, fixation, dot_image,
-         initial_est, advice_final, trust_ai, trust_alg, funnel, saving, debrief]
+         initial_est, asking, advice_final, trust_ai, trust_alg, funnel, saving, debrief]
 for i, r in enumerate(order):
     exp.flow.addRoutine(r, i)
 
@@ -319,7 +361,7 @@ trials_loop = TrialHandler(exp, name="trials", loopType="sequential", nReps=1,
                            conditionsFile="$conditions_file")
 # positions count the flow entries; loops are inserted from the back so the
 # earlier indices stay valid
-exp.flow.addLoop(trials_loop, startPos=4, endPos=8)      # fixation..advice_final
+exp.flow.addLoop(trials_loop, startPos=4, endPos=9)      # fixation..advice_final
 exp.flow.addLoop(practice_loop, startPos=1, endPos=3)    # practice_image..practice_est
 
 exp.saveToXML(OUT)
