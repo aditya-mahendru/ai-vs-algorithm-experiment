@@ -22,7 +22,7 @@ exp.filename = OUT
 # ---------------------------------------------------------------- settings
 s = exp.settings.params
 s["expName"].val = "ai_vs_algorithm"
-s["Experiment info"].val = "{'participant': '', 'version': '', 'station': '1'}"
+s["Experiment info"].val = "{'participant': '', 'version': '', 'station': ''}"   # pre-filled at start-up
 s["Full-screen window"].val = True
 s["Units"].val = "height"
 s["color"].val = "[0.94, 0.93, 0.91]"
@@ -35,6 +35,9 @@ s["Save psydat file"].val = False
 # laptops (PsychToolbox's HID access crashes without it). We only read the
 # space bar on the debrief screen, so keyboard timing precision doesn't matter.
 s["keyboardBackend"].val = "Pyglet"
+# Participants click buttons and sliders, so the cursor must be visible.
+# (PsychoPy hides it in Run mode by default; Pilot mode always shows it.)
+s["Show mouse"].val = True
 
 DARK = "[0.11, 0.14, 0.2]"
 HINT = "[0.66, 0.34, 0.04]"
@@ -139,8 +142,23 @@ code(welcome, "setup_code", Before_Experiment="""
 # Module-level imports. (Importing os/sys inside "Begin Experiment" would make
 # them local to PsychoPy's run() function and crash it.)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # find datasync.py
-from datasync import DataSync, new_session_uid, weight_of_advice, now_iso
+from datasync import DataSync, new_session_uid, weight_of_advice, now_iso, next_session_defaults
 import psychopy
+
+# Pre-fill the start-up dialog with this laptop's next participant ID, version and
+# station (counted from its saved sessions), so the runner only has to click OK.
+# Any field can still be edited in the dialog.
+_orig_DlgFromDict = getattr(gui, 'DlgFromDict', None)
+def _prefilled_dlg(dictionary, *args, **kwargs):
+    try:
+        for _key, _val in next_session_defaults(os.path.dirname(os.path.abspath(__file__))).items():
+            if _key in dictionary and not str(dictionary[_key]).strip():
+                dictionary[_key] = _val
+    except Exception as _e:
+        print('[setup] could not pre-fill the dialog:', _e)
+    return _orig_DlgFromDict(dictionary, *args, **kwargs)
+if _orig_DlgFromDict is not None:
+    gui.DlgFromDict = _prefilled_dlg
 
 # Fix for PsychoPy 2026.2.x 'event' keyboard backend: it passes [name, time]
 # pairs where a key name is expected, so no key ever matches (Escape, space...).

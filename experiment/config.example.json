@@ -1,4 +1,5 @@
 {
   "SUPABASE_URL": "https://YOUR-PROJECT-ID.supabase.co",
-  "SUPABASE_KEY": "sb_publishable_... (Settings > API Keys > Publishable key)"
+  "SUPABASE_KEY": "sb_publishable_... (Settings > API Keys > Publishable key)",
+  "STATION": 1
 }

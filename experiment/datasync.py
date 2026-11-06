@@ -73,6 +73,28 @@ def load_config(base=HERE):
         return json.load(f)
 
 
+def next_session_defaults(base=HERE):
+    """Pre-fill for the start-up dialog, so nobody has to remember the last ID.
+
+    station : STATION in config.json (set once per laptop; default 1)
+    ID      : S<station>-<n>, n = completed sessions saved on THIS laptop + 1.
+              Only finished sessions count, so an aborted run (Escape) reuses its ID.
+    version : alternates A/B on each laptop; even stations start on B, so the
+              overall split across stations stays within one or two of even.
+    """
+    cfg = load_config(base)
+    station = str(cfg.get("STATION", 1)).strip() or "1"
+    folder = os.path.join(base, "backup", "station" + station)
+    done = len([f for f in os.listdir(folder) if f.endswith(".json")]) if os.path.isdir(folder) else 0
+    try:
+        offset = int(station) - 1
+    except ValueError:
+        offset = 0
+    return {"participant": f"S{station}-{done + 1:02d}",
+            "version": "AB"[(done + offset) % 2],
+            "station": station}
+
+
 class DataSync:
     def __init__(self, base=HERE, station="0"):
         self.base = base
