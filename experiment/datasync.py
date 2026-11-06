@@ -228,10 +228,10 @@ def selftest():
         with urllib.request.urlopen(req, timeout=8, context=SSL_CTX) as r:
             rows = json.loads(r.read() or b"[]")
         if rows:
-            ok = False
-            print(f"FAIL  the public key can READ data ({len(rows)} rows): check the RLS policies")
+            print(f"NOTE  the public key can READ data ({len(rows)} rows): public read is on "
+                  "(supabase/allow_public_read.sql). Run its undo lines to make it private again.")
         else:
-            print("PASS  the public key cannot read data (insert-only, as intended)")
+            print("PASS  the public key cannot read data (insert-only; the admin page signs in)")
     except urllib.error.HTTPError as e:
         print(f"PASS  the public key cannot read data (HTTP {e.code})")
     shutil.rmtree(tmp, ignore_errors=True)

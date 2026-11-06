@@ -93,16 +93,18 @@ svg .gridline { stroke: var(--grid); }
     <h2 style="font-size:20px">Experiment admin</h2>
     <p class="sub">AI vs algorithm advice · live results from Supabase</p>
   </div>
-  <label class="f">Supabase project URL<input id="cfg-url" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
-  <label class="f">Publishable key (sb_publishable_…)<input id="cfg-key" type="password" autocomplete="off"></label>
-  <label class="f">Admin email<input id="cfg-email" type="email" autocomplete="username"></label>
-  <label class="f">Admin password<input id="cfg-pass" type="password" autocomplete="current-password"></label>
+  <div id="cfg-fields" style="display:grid;gap:14px">
+    <label class="f">Supabase project URL<input id="cfg-url" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+    <label class="f">Publishable key (sb_publishable_…)<input id="cfg-key" type="password" autocomplete="off"></label>
+  </div>
+  <label class="f">Username (email)<input id="cfg-email" type="email" autocomplete="username"></label>
+  <label class="f">Password<input id="cfg-pass" type="password" autocomplete="current-password"></label>
   <div class="err-box" id="login-err"></div>
   <div class="controls">
     <button class="primary" id="btn-login">Sign in</button>
     <button id="btn-demo">Preview with simulated data</button>
   </div>
-  <p class="sub" style="margin:0">The URL and key are remembered in this browser. The password never is.</p>
+  <p class="sub" style="margin:0">You stay signed in on this browser until you click Sign out.</p>
 </section>
 
 <div id="app" class="hidden">
@@ -175,6 +177,7 @@ svg .gridline { stroke: var(--grid); }
 </main>
 </div>
 
+<script src="config.js" onerror="void 0"></script>
 <script>
 "use strict";
 // ---------- tiny storage wrapper (storage can throw in private windows) ----------
@@ -223,33 +226,39 @@ function wilcoxon(diffs) {
 
 // ---------- data access (plain fetch against Supabase REST + Auth) ----------
 let cfg = store.get("admin_cfg", { url: "", key: "" });
-let auth = null;        // { access_token, refresh_token }
 let demo = false;
 let data = { sessions: [], trials: [] };
 let flags = store.get("admin_flags", {});
 let timer = null, lastOk = null;
 
-async function signIn(email, password) {
-  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+let auth = store.get("admin_auth", null);   // { access_token, refresh_token }, cached in this browser
+async function authCall(grant, body) {
+  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=${grant}`, {
     method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }) });
+    body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error_description || j.msg || `Sign-in failed (${r.status})`);
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || `Sign-in failed (${r.status})`);
   auth = { access_token: j.access_token, refresh_token: j.refresh_token };
+  store.set("admin_auth", auth);
 }
-async function refreshToken() {
-  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
-    method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: auth.refresh_token }) });
-  if (!r.ok) throw new Error("Session expired, please sign in again");
-  const j = await r.json(); auth = { access_token: j.access_token, refresh_token: j.refresh_token };
-}
+const signIn = (email, password) => authCall("password", { email, password });
+// One refresh at a time: both tables load in parallel, and a refresh token works only once.
+let refreshing = null;
+const refreshToken = () => refreshing || (refreshing =
+  authCall("refresh_token", { refresh_token: auth.refresh_token }).finally(() => { refreshing = null; }));
 async function getTable(name, retry = true) {
   const r = await fetch(`${cfg.url}/rest/v1/${name}?select=*&order=created_at.asc`, {
     headers: { apikey: cfg.key, Authorization: `Bearer ${auth.access_token}` } });
-  if (r.status === 401 && retry) { await refreshToken(); return getTable(name, false); }
+  if ((r.status === 401 || r.status === 403) && retry && auth.refresh_token) {
+    await refreshToken(); return getTable(name, false);
+  }
   if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
   return r.json();
+}
+function signOut(msg) {
+  auth = null; store.set("admin_auth", null); demo = false; clearInterval(timer);
+  $("app").classList.add("hidden"); $("login").classList.remove("hidden");
+  $("login-err").textContent = msg || "";
 }
 async function load() {
   setStatus("loading", "Loading…");
@@ -258,7 +267,10 @@ async function load() {
     else { const [sessions, trials] = await Promise.all([getTable("sessions"), getTable("trials")]); data = { sessions, trials }; }
     lastOk = new Date(); render();
     setStatus("live", demo ? "Simulated data" : `Live · updated ${lastOk.toLocaleTimeString()}`);
-  } catch (e) { setStatus("err", e.message); }
+  } catch (e) {
+    setStatus("err", e.message);
+    if (!demo && /expired|invalid|refresh|JWT|Sign-in/i.test(e.message)) signOut("Please sign in again.");
+  }
 }
 function setStatus(kind, text) { $("status-dot").className = "dot" + (kind === "live" ? " live" : kind === "err" ? " err" : ""); $("status-text").textContent = text; }
 
@@ -507,11 +519,14 @@ function exportCSV() {
 
 // ---------- wiring ----------
 function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); load(); clearInterval(timer); if (!demo) timer = setInterval(load, 15000); }
+// admin/config.js (git-ignored) can set window.ADMIN_CONFIG = { url, key }
+const fromFile = !!(window.ADMIN_CONFIG && window.ADMIN_CONFIG.url && window.ADMIN_CONFIG.key);
+if (fromFile) { cfg = { ...window.ADMIN_CONFIG }; $("cfg-fields").style.display = "none"; }
 $("cfg-url").value = cfg.url; $("cfg-key").value = cfg.key;
 $("btn-login").addEventListener("click", async () => {
   $("login-err").textContent = "";
-  cfg = { url: $("cfg-url").value.trim().replace(/\/+$/, ""), key: $("cfg-key").value.trim() };
-  if (!cfg.url || !cfg.key) { $("login-err").textContent = "Enter the project URL and anon key."; return; }
+  if (!fromFile) cfg = { url: $("cfg-url").value.trim().replace(/\/+$/, ""), key: $("cfg-key").value.trim() };
+  if (!cfg.url || !cfg.key) { $("login-err").textContent = "Enter the project URL and publishable key."; return; }
   store.set("admin_cfg", cfg);
   try { await signIn($("cfg-email").value.trim(), $("cfg-pass").value); demo = false; $("cfg-pass").value = ""; showApp(); }
   catch (e) { $("login-err").textContent = e.message; }
@@ -521,12 +536,13 @@ $("btn-demo").addEventListener("click", () => { demo = true; showApp(); });
 $("btn-refresh").addEventListener("click", load);
 $("btn-export").addEventListener("click", exportCSV);
 $("opt-guessers").addEventListener("change", render);
-$("btn-logout").addEventListener("click", () => { auth = null; demo = false; clearInterval(timer); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); });
+$("btn-logout").addEventListener("click", () => signOut());
 $("btn-theme").addEventListener("click", () => {
   const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark"; store.set("admin_theme", document.documentElement.dataset.theme);
 });
 (() => { const t = store.get("admin_theme", null); if (t) document.documentElement.dataset.theme = t; })();
+if (cfg.url && cfg.key && auth && auth.refresh_token) showApp();   // cached sign-in: straight to the stats
 </script>
 </body>
 </html>

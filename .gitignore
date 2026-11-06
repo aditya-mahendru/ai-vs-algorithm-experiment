@@ -1,5 +1,6 @@
 # secrets
 experiment/config.json
+admin/config.js
 
 # participant data: never commit (anonymous, but stays off GitHub)
 experiment/data/
