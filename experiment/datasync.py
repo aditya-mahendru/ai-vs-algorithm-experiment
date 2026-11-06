@@ -14,12 +14,33 @@ import csv
 import datetime as _dt
 import json
 import os
+import ssl
 import sys
 import urllib.error
 import urllib.request
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _ssl_context():
+    """PsychoPy's bundled Python on macOS often can't see the system
+    certificates (CERTIFICATE_VERIFY_FAILED). Prefer certifi's bundle, which
+    PsychoPy ships with; fall back to the system default."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+    if os.path.exists("/etc/ssl/cert.pem"):          # macOS system bundle
+        try:
+            return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+        except Exception:
+            pass
+    return ssl.create_default_context()
+
+
+SSL_CTX = _ssl_context()
 
 TRIAL_FIELDS = ["session_uid", "participant", "version", "station", "trial_n",
                 "image", "true_count", "label", "advice", "initial_est",
@@ -101,7 +122,7 @@ class DataSync:
                      "Prefer": "return=minimal"},
             method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=8) as r:
+            with urllib.request.urlopen(req, timeout=8, context=SSL_CTX) as r:
                 if r.status not in (200, 201, 204):
                     raise RuntimeError(f"HTTP {r.status}")
         except urllib.error.HTTPError as e:
@@ -130,7 +151,8 @@ class DataSync:
             return f"Saved locally - upload rejected ({e.code}), kept for retry"
         except Exception as e:
             print("[datasync] upload failed:", e)
-            return "Saved locally - offline, will retry"
+            reason = str(getattr(e, "reason", e))[:60]
+            return f"Saved locally - upload failed, will retry ({reason})"
 
     def flush_pending(self):
         """Retry every queued session. Returns (uploaded, still_pending)."""
@@ -203,7 +225,7 @@ def selftest():
     url = cfg["SUPABASE_URL"].rstrip("/")
     try:
         req = urllib.request.Request(f"{url}/rest/v1/trials?select=id&limit=5", headers={"apikey": key})
-        with urllib.request.urlopen(req, timeout=8) as r:
+        with urllib.request.urlopen(req, timeout=8, context=SSL_CTX) as r:
             rows = json.loads(r.read() or b"[]")
         if rows:
             ok = False

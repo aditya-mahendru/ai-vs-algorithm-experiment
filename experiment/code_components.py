@@ -10,11 +10,13 @@
 #  Routine: welcome      Code component: setup_code
 # ---------------------------------------------------------------------
 
-# --- Begin Experiment ---
-import sys, os
-sys.path.insert(0, _thisDir)            # so datasync.py beside the .psyexp is found
+# --- Before Experiment ---  (module level: do NOT import os/sys in Begin Experiment,
+#                               that makes them local to run() and crashes it)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # find datasync.py
 from datasync import DataSync, new_session_uid, weight_of_advice, now_iso
 import psychopy
+
+# --- Begin Experiment ---
 
 sync = DataSync(base=_thisDir, station=expInfo['station'])
 uploaded, still_pending = sync.flush_pending()   # retry anything left from earlier
